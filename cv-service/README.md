@@ -41,19 +41,54 @@ CV_SERVICE_URL=http://localhost:8000
 - `POST /analyze` — JSON `{ "image_base64": "<data url or base64>" }`
 - `POST /analyze-file` — multipart file upload
 
-## Train the CNN model (Colab / Kaggle)
+## Train the CNN model
 
-Training is done on free GPU (Colab/Kaggle), **not** inside the web app.
+Training runs on free GPU (Google Colab / Kaggle), **not** inside the web app —
+the app only does inference.
 
-1. Arrange a Kaggle acne-severity dataset as:
+### Easiest: the Colab notebook
+Open **`cv-service/train_colab.ipynb`** in Google Colab
+(colab.research.google.com → File → Upload notebook, or open it from GitHub).
+It walks through everything below with one click per step.
+
+### The files involved
+| File | What it does |
+|---|---|
+| `train.py` | Builds & fine-tunes MobileNetV2; prints accuracy, F1, confusion matrix |
+| `prepare_dataset.py` | Splits a raw `class-per-folder` dataset into `train/` + `val/` |
+| `analyzer.py` | The inference code; auto-loads `model/skin_model.h5` if present |
+| `model/skin_model.h5` | **Where your trained model goes** (gitignored) |
+
+### Step 1 — Get a dataset (Kaggle)
+1. Make a free account at https://www.kaggle.com
+2. Search for a skin dataset, e.g. *"acne grading"*, *"skin type"*, *"dermnet"*.
+3. On the dataset page, the URL is `kaggle.com/datasets/OWNER/NAME` — that
+   `OWNER/NAME` is the **slug** you'll download.
+
+### Step 2 — Get your Kaggle API key
+1. Kaggle → your avatar → **Settings** → **API** → **Create New Token**.
+2. A `kaggle.json` downloads. (The Colab notebook asks you to upload it;
+   locally, put it at `~/.kaggle/kaggle.json`.)
+3. Download:
+   ```bash
+   pip install kaggle
+   kaggle datasets download -d OWNER/NAME -p raw --unzip
    ```
-   data/train/<class>/*.jpg
-   data/val/<class>/*.jpg
-   ```
-2. `pip install -r requirements-train.txt`
-3. `python train.py --data_dir data --epochs 15`
-4. Copy the produced `skin_model.h5` into `cv-service/model/`.
 
-`train.py` prints accuracy, a classification report, and a confusion matrix
-(the M4 evaluation deliverables), fine-tunes MobileNetV2, and uses brightness
-augmentation to improve robustness across lighting and skin tones.
+### Step 3 — Arrange, train, export (locally)
+```bash
+pip install -r requirements-train.txt
+python prepare_dataset.py --src raw --out data --val-split 0.2
+python train.py --data_dir data --epochs 15
+```
+This produces `model/skin_model.h5`.
+
+### Step 4 — Plug it in
+Put `skin_model.h5` at **`cv-service/model/skin_model.h5`**, then restart the
+service. It logs `Loaded CNN model...` and switches from heuristic to CNN mode
+automatically — no code changes.
+
+> The dataset classes (e.g. clear/mild/moderate/severe) feed the **acne**
+> score. The other dimensions (redness, dark spots, texture, hydration) use the
+> OpenCV analyzer unless your model outputs all five — see `cnn_scores()` in
+> `analyzer.py` for how to map a custom model's outputs.

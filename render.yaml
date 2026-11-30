@@ -1,0 +1,56 @@
+# Render Blueprint for GlowupAI
+# Deploys the Node app (built React frontend + Express API) as ONE web service.
+# Docs: https://render.com/docs/blueprint-spec
+#
+# After the first deploy, set secrets in the Render dashboard (never commit them):
+#   - OPENROUTER_API_KEY  -> your key from https://openrouter.ai/keys
+#   - CV_SERVICE_URL      -> only if you deploy the Python cv-service (optional)
+#
+# JWT_SECRET is generated automatically by Render (generateValue), so no secret
+# lives in this repo.
+
+services:
+  - type: web
+    name: glowupai
+    runtime: node
+    plan: free
+    # Builds the frontend into /dist, then installs backend deps.
+    buildCommand: npm install && npm run build && cd GlowupAi-backend && npm install
+    startCommand: node GlowupAi-backend/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Required: signs JWT auth tokens. Auto-generated, never stored in git.
+      - key: JWT_SECRET
+        generateValue: true
+      # LLM used via OpenRouter for chat / tips / reports / recommendations.
+      - key: AI_MODEL
+        value: google/gemini-2.0-flash-lite-001
+      # Required for AI text features. Set the value in the dashboard (sync:false
+      # keeps it OUT of this file and out of git).
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Optional: URL of the Python CV microservice for photo analysis.
+      # Leave unset and photo analysis simply returns a friendly "unavailable"
+      # message; the rest of the app works. Set it if you deploy cv-service.
+      - key: CV_SERVICE_URL
+        sync: false
+
+    # NOTE ON DATA PERSISTENCE (free tier):
+    # Render's free web services have an EPHEMERAL filesystem, so the SQLite
+    # database (accounts, logs, analyses) is reset on every redeploy, restart,
+    # or spin-down after 15 min of inactivity. Fine for live demos.
+    # To persist data you need a PAID instance + a disk. If you upgrade, add:
+    #
+    # plan: starter
+    # disk:
+    #   name: glowup-data
+    #   mountPath: /data
+    #   sizeGB: 1
+    # envVars:
+    #   - key: DATABASE_PATH
+    #     value: /data/glowup.db
+    #
+    # (The code already reads DATABASE_PATH; a mounted disk then keeps the DB.)

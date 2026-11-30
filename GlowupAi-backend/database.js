@@ -1,7 +1,17 @@
 const Database = require('better-sqlite3')
+const fs = require('fs')
 const path = require('path')
 
-const db = new Database(path.join(__dirname, 'glowup.db'))
+// Where the SQLite file lives.
+// - Local dev (default): GlowupAi-backend/glowup.db
+// - Production: set DATABASE_PATH to a file on a mounted, persistent volume
+//   (e.g. DATABASE_PATH=/data/glowup.db) so data survives restarts/redeploys.
+const dbPath = process.env.DATABASE_PATH || path.join(__dirname, 'glowup.db')
+
+// Make sure the parent directory exists (e.g. a freshly mounted volume dir).
+fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+
+const db = new Database(dbPath)
 
 // Enable WAL mode — makes SQLite faster for concurrent reads
 db.pragma('journal_mode = WAL')

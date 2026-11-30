@@ -19,10 +19,14 @@ import numpy as np
 import cv2
 
 MODEL_PATH = os.environ.get("CV_MODEL_PATH", os.path.join(os.path.dirname(__file__), "model", "skin_model.h5"))
+LABELS_PATH = os.environ.get("CV_LABELS_PATH", os.path.join(os.path.dirname(__file__), "model", "labels.json"))
 
 # Lazily-loaded Keras model (only if a trained model file exists)
 _model = None
 _model_tried = False
+_labels = None  # list of class names in the model's output order (from labels.json)
+
+SKIN_TYPE_WORDS = {"dry", "normal", "oily", "combination", "sensitive"}
 
 # Dimensions the proposal asks the CV module to score.
 DIMENSIONS = ["acne", "redness", "dark_spots", "texture", "hydration"]
@@ -37,11 +41,17 @@ def _try_load_model():
     if _model_tried:
         return _model
     _model_tried = True
+    global _labels
     if os.path.exists(MODEL_PATH):
         try:
             import tensorflow as tf  # imported lazily; only needed in CNN mode
             _model = tf.keras.models.load_model(MODEL_PATH)
             print(f"[analyzer] Loaded CNN model from {MODEL_PATH}")
+            if os.path.exists(LABELS_PATH):
+                import json
+                with open(LABELS_PATH) as f:
+                    _labels = [str(x).lower() for x in json.load(f)]
+                print(f"[analyzer] Loaded labels: {_labels}")
         except Exception as e:  # noqa: BLE001
             print(f"[analyzer] Could not load model ({e}); using heuristic mode")
             _model = None
@@ -144,20 +154,58 @@ def heuristic_scores(bgr):
 
 # --- CNN scorer -----------------------------------------------------------
 def cnn_scores(model, bgr):
-    """Run the trained model. Expected to output 5 values in [0,1] mapped to
-    the DIMENSIONS order. Adjust here if your trained model differs."""
+    """Run the trained model and interpret its output using the saved labels.
+    Returns (scores_dict, extra) where extra may carry a 'skin_type' prediction.
+    Falls back to the heuristic scores for any dimension the model doesn't cover.
+    """
     img = cv2.resize(bgr, (224, 224))
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-    pred = model.predict(np.expand_dims(img, 0), verbose=0)[0]
-    pred = np.array(pred).flatten()
-    # If the model is a single-label acne-severity classifier, map class→score.
-    if pred.size != len(DIMENSIONS):
-        # treat as severity probability distribution → acne score, heuristics for rest
-        sev = float(np.dot(pred, np.linspace(0, 100, pred.size))) if pred.size > 1 else float(pred[0] * 100)
-        base = heuristic_scores(bgr)
-        base["acne"] = round(_clip(sev), 1)
-        return base
-    return {d: round(_clip(float(pred[i]) * 100.0), 1) for i, d in enumerate(DIMENSIONS)}
+    pred = np.array(model.predict(np.expand_dims(img, 0), verbose=0)[0]).flatten()
+
+    base = heuristic_scores(bgr)  # always have sensible defaults
+    extra = {}
+
+    labels = _labels
+    # Direct 5-dimension regression model (acne,redness,dark_spots,texture,hydration)
+    if labels is None and pred.size == len(DIMENSIONS):
+        return {d: round(_clip(float(pred[i]) * 100.0), 1) for i, d in enumerate(DIMENSIONS)}, extra
+
+    if labels and len(labels) == pred.size:
+        top = int(np.argmax(pred))
+        top_label = labels[top]
+        conf = float(pred[top])
+
+        # Case 1: skin-type classifier (dry/normal/oily/…)
+        if set(labels) & SKIN_TYPE_WORDS:
+            extra["skin_type"] = {"label": top_label, "confidence": round(conf, 2)}
+            # oily skin → nudge the (heuristic) hydration reading downward, etc.
+            return base, extra
+
+        # Case 2: concern/condition classifier — map known labels to dimensions
+        mapping = {
+            "acne": "acne", "pimple": "acne", "pustule": "acne", "comedone": "acne",
+            "redness": "redness", "rosacea": "redness",
+            "pigmentation": "dark_spots", "dark_spot": "dark_spots", "darkspot": "dark_spots",
+            "wrinkle": "texture", "wrinkles": "texture", "pores": "texture",
+        }
+        hit = False
+        for i, lab in enumerate(labels):
+            key = next((m for m in mapping if m in lab), None)
+            if key:
+                dim = mapping[key]
+                # probability of that concern → score for its dimension
+                base[dim] = round(_clip(float(pred[i]) * 100.0), 1)
+                hit = True
+        extra["top_class"] = {"label": top_label, "confidence": round(conf, 2)}
+        if hit:
+            return base, extra
+
+        # Case 3: ordered severity labels (clear/mild/moderate/severe …) → acne score
+        base["acne"] = round(_clip(float(np.dot(pred, np.linspace(0, 100, pred.size)))), 1)
+        return base, extra
+
+    # Unknown shape → keep heuristics
+    return base, extra
 
 
 def label_for(dim, score):
@@ -184,8 +232,9 @@ def analyze(bgr):
     """Main entry point. Returns the full structured analysis."""
     crop, face_found = preprocess(bgr)
     model = _try_load_model()
+    extra = {}
     if model is not None:
-        scores = cnn_scores(model, crop)
+        scores, extra = cnn_scores(model, crop)
         mode = "cnn"
         confidence = 0.85 if face_found else 0.5
     else:
@@ -203,7 +252,7 @@ def analyze(bgr):
         for d in DIMENSIONS
     ])
 
-    return {
+    result = {
         "mode": mode,
         "face_detected": bool(face_found),
         "confidence": round(float(confidence), 2),
@@ -212,3 +261,9 @@ def analyze(bgr):
         "disclaimer": "This is an automated cosmetic estimate, not a medical diagnosis.",
         "low_confidence": confidence < 0.4,
     }
+    # Model-specific extras (e.g. detected skin type) when a trained model runs
+    if extra.get("skin_type"):
+        result["skin_type"] = extra["skin_type"]
+    if extra.get("top_class"):
+        result["top_class"] = extra["top_class"]
+    return result

@@ -118,6 +118,16 @@ def main():
     model.save(args.out)
     print(f"Saved model to {args.out}")
 
+    # Save the class labels in index order so the inference service can
+    # interpret the model's outputs correctly (no hard-coding needed).
+    import json
+    idx_to_label = {v: k for k, v in train_gen.class_indices.items()}
+    labels = [idx_to_label[i] for i in range(len(idx_to_label))]
+    labels_path = os.path.join(os.path.dirname(args.out), "labels.json")
+    with open(labels_path, "w") as f:
+        json.dump(labels, f)
+    print(f"Saved labels to {labels_path}: {labels}")
+
 
 if __name__ == "__main__":
     main()

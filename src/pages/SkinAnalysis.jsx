@@ -152,6 +152,16 @@ export default function SkinAnalysis() {
                       </p>
                     </div>
                   </div>
+                  {result.skin_type && (
+                    <div className="mb-4 p-3 flex items-center justify-between" style={{ background: '#E8EFE8', borderRadius: 12 }}>
+                      <span className="font-jost" style={{ fontSize: 13, color: '#3D5A3E' }}>
+                        Detected skin type
+                      </span>
+                      <span className="font-jost font-semibold capitalize" style={{ fontSize: 14, color: '#1A1F1A' }}>
+                        {result.skin_type.label} · {Math.round(result.skin_type.confidence * 100)}%
+                      </span>
+                    </div>
+                  )}
                   {Object.entries(result.metrics || {}).map(([dim, metric]) => (
                     <MetricBar key={dim} dim={dim} metric={metric} />
                   ))}

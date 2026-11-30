@@ -7,7 +7,9 @@
 const db = require('../database')
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY
-const MODEL = process.env.AI_MODEL || 'google/gemini-2.0-flash-lite-001'
+// OpenRouter's free router auto-selects an available zero-cost model, so the
+// app keeps working even as individual model IDs come and go.
+const MODEL = process.env.AI_MODEL || 'openrouter/free'
 
 /**
  * Low-level call to the OpenRouter chat-completions API.

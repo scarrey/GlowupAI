@@ -5,3 +5,4 @@ model/*.h5
 model/*.keras
 model/saved_model/
 data/
+model/labels.json

@@ -1,132 +1,124 @@
 """
-MobileNetV2 transfer-learning trainer for skin concern scoring.
+MobileNetV2 transfer-learning trainer for skin image classification.
 
-This is written to run on Google Colab or Kaggle (free GPU), exactly as the
-proposal specifies. It trains an acne-severity classifier on a Kaggle
-dermatology dataset and saves a Keras model that the CV microservice
-(analyzer.py) will automatically pick up at model/skin_model.h5.
+Written for the current TensorFlow / Keras 3 API (works on Colab/Kaggle today).
+Trains on an image dataset arranged as:
+    data/train/<class>/*.jpg
+    data/val/<class>/*.jpg
 
-HOW TO USE (Colab):
-  1. Upload / mount a Kaggle "Acne Severity Grading" style dataset arranged as:
-        data/train/<class_name>/*.jpg
-        data/val/<class_name>/*.jpg
-     (classes e.g. clear, mild, moderate, severe)
-  2. pip install tensorflow
-  3. python train.py --data_dir data --epochs 15
-  4. Download the produced skin_model.h5 into cv-service/model/
+Outputs (into the --out folder, default model/):
+    skin_model.keras   the trained model (preprocessing baked in)
+    labels.json        class names in output order (so the app maps outputs)
 
-Note: training is intentionally NOT run inside the web app / container; the app
-only performs inference. See cv-service/README.md.
+Run:
+    python train.py --data_dir data --epochs 15
 """
 
 import argparse
+import json
 import os
 
 
-def build_model(num_classes, img_size=224):
-    import tensorflow as tf
-    base = tf.keras.applications.MobileNetV2(
-        input_shape=(img_size, img_size, 3),
-        include_top=False,
-        weights="imagenet",
-    )
-    base.trainable = False  # feature extraction first
-    model = tf.keras.Sequential([
-        base,
-        tf.keras.layers.GlobalAveragePooling2D(),
-        tf.keras.layers.Dropout(0.3),
-        tf.keras.layers.Dense(128, activation="relu"),
-        tf.keras.layers.Dropout(0.2),
-        tf.keras.layers.Dense(num_classes, activation="softmax"),
-    ])
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(1e-3),
-        loss="categorical_crossentropy",
-        metrics=["accuracy"],
-    )
-    return model
-
-
 def main():
+    import numpy as np
     import tensorflow as tf
+    from tensorflow import keras
+    from tensorflow.keras import layers
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", default="data")
     ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--img_size", type=int, default=224)
     ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--out", default=os.path.join("model", "skin_model.h5"))
+    ap.add_argument("--out", default=os.path.join("model", "skin_model.keras"))
     args = ap.parse_args()
 
+    S = args.img_size
     train_dir = os.path.join(args.data_dir, "train")
     val_dir = os.path.join(args.data_dir, "val")
 
-    aug = tf.keras.preprocessing.image.ImageDataGenerator(
-        rescale=1 / 255.0,
-        rotation_range=15,
-        width_shift_range=0.1,
-        height_shift_range=0.1,
-        zoom_range=0.1,
-        horizontal_flip=True,
-        brightness_range=(0.8, 1.2),  # helps robustness across lighting/skin tones
+    train_ds = keras.utils.image_dataset_from_directory(
+        train_dir, image_size=(S, S), batch_size=args.batch,
+        label_mode="categorical", shuffle=True,
     )
-    val_gen_src = tf.keras.preprocessing.image.ImageDataGenerator(rescale=1 / 255.0)
-
-    train_gen = aug.flow_from_directory(
-        train_dir, target_size=(args.img_size, args.img_size),
-        batch_size=args.batch, class_mode="categorical",
+    val_ds = keras.utils.image_dataset_from_directory(
+        val_dir, image_size=(S, S), batch_size=args.batch,
+        label_mode="categorical", shuffle=False,
     )
-    val_gen = val_gen_src.flow_from_directory(
-        val_dir, target_size=(args.img_size, args.img_size),
-        batch_size=args.batch, class_mode="categorical",
+    class_names = train_ds.class_names
+    num_classes = len(class_names)
+    print(f"Classes ({num_classes}): {class_names}")
+
+    AUTOTUNE = tf.data.AUTOTUNE
+    train_ds = train_ds.prefetch(AUTOTUNE)
+    val_ds = val_ds.prefetch(AUTOTUNE)
+
+    # Data augmentation (helps robustness across lighting / skin tones)
+    augment = keras.Sequential([
+        layers.RandomFlip("horizontal"),
+        layers.RandomRotation(0.08),
+        layers.RandomZoom(0.1),
+        layers.RandomBrightness(0.2, value_range=(0, 255)),
+    ], name="augment")
+
+    base = keras.applications.MobileNetV2(
+        input_shape=(S, S, 3), include_top=False, weights="imagenet",
     )
+    base.trainable = False
 
-    num_classes = train_gen.num_classes
-    model = build_model(num_classes, args.img_size)
+    # Preprocessing is baked INTO the model: it accepts raw [0,255] RGB images
+    # and rescales to [-1,1] internally (so inference needs no extra steps).
+    inputs = keras.Input(shape=(S, S, 3))
+    x = augment(inputs)
+    x = layers.Rescaling(1.0 / 127.5, offset=-1)(x)
+    x = base(x, training=False)
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dropout(0.3)(x)
+    x = layers.Dense(128, activation="relu")(x)
+    x = layers.Dropout(0.2)(x)
+    outputs = layers.Dense(num_classes, activation="softmax")(x)
+    model = keras.Model(inputs, outputs)
 
-    callbacks = [
-        tf.keras.callbacks.EarlyStopping(patience=4, restore_best_weights=True),
-        tf.keras.callbacks.ReduceLROnPlateau(patience=2, factor=0.3),
+    model.compile(optimizer=keras.optimizers.Adam(1e-3),
+                  loss="categorical_crossentropy", metrics=["accuracy"])
+
+    cb = [
+        keras.callbacks.EarlyStopping(patience=4, restore_best_weights=True),
+        keras.callbacks.ReduceLROnPlateau(patience=2, factor=0.3),
     ]
-
-    model.fit(train_gen, validation_data=val_gen, epochs=args.epochs, callbacks=callbacks)
+    print("\n== Stage 1: feature extraction ==")
+    model.fit(train_ds, validation_data=val_ds, epochs=args.epochs, callbacks=cb)
 
     # Fine-tune the top of the base network
-    model.layers[0].trainable = True
-    for layer in model.layers[0].layers[:-30]:
+    print("\n== Stage 2: fine-tuning ==")
+    base.trainable = True
+    for layer in base.layers[:-30]:
         layer.trainable = False
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(1e-5),
-        loss="categorical_crossentropy",
-        metrics=["accuracy"],
-    )
-    model.fit(train_gen, validation_data=val_gen, epochs=5, callbacks=callbacks)
+    model.compile(optimizer=keras.optimizers.Adam(1e-5),
+                  loss="categorical_crossentropy", metrics=["accuracy"])
+    model.fit(train_ds, validation_data=val_ds, epochs=5, callbacks=cb)
 
-    # Evaluation metrics (accuracy, F1, confusion matrix) — proposal M4 deliverable
+    # Evaluation: accuracy, classification report, confusion matrix (M4 deliverables)
     try:
-        import numpy as np
         from sklearn.metrics import classification_report, confusion_matrix
-        val_gen.reset()
-        y_true = val_gen.classes
-        y_prob = model.predict(val_gen)
-        y_pred = np.argmax(y_prob, axis=1)
-        print("Confusion matrix:\n", confusion_matrix(y_true, y_pred))
-        print(classification_report(y_true, y_pred, target_names=list(val_gen.class_indices.keys())))
+        y_true, y_pred = [], []
+        for xb, yb in val_ds:
+            probs = model.predict(xb, verbose=0)
+            y_pred.extend(np.argmax(probs, axis=1))
+            y_true.extend(np.argmax(yb.numpy(), axis=1))
+        print("\nConfusion matrix:\n", confusion_matrix(y_true, y_pred))
+        print("\n", classification_report(y_true, y_pred, target_names=class_names))
     except Exception as e:  # noqa: BLE001
         print("Skipped detailed metrics:", e)
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     model.save(args.out)
-    print(f"Saved model to {args.out}")
+    print(f"\nSaved model to {args.out}")
 
-    # Save the class labels in index order so the inference service can
-    # interpret the model's outputs correctly (no hard-coding needed).
-    import json
-    idx_to_label = {v: k for k, v in train_gen.class_indices.items()}
-    labels = [idx_to_label[i] for i in range(len(idx_to_label))]
     labels_path = os.path.join(os.path.dirname(args.out), "labels.json")
     with open(labels_path, "w") as f:
-        json.dump(labels, f)
-    print(f"Saved labels to {labels_path}: {labels}")
+        json.dump(class_names, f)
+    print(f"Saved labels to {labels_path}: {class_names}")
 
 
 if __name__ == "__main__":

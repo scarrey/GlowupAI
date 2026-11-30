@@ -18,8 +18,20 @@ import os
 import numpy as np
 import cv2
 
-MODEL_PATH = os.environ.get("CV_MODEL_PATH", os.path.join(os.path.dirname(__file__), "model", "skin_model.h5"))
-LABELS_PATH = os.environ.get("CV_LABELS_PATH", os.path.join(os.path.dirname(__file__), "model", "labels.json"))
+_MODEL_DIR = os.path.join(os.path.dirname(__file__), "model")
+
+
+def _default_model_path():
+    """Prefer the native .keras format, fall back to legacy .h5."""
+    for name in ("skin_model.keras", "skin_model.h5"):
+        p = os.path.join(_MODEL_DIR, name)
+        if os.path.exists(p):
+            return p
+    return os.path.join(_MODEL_DIR, "skin_model.keras")
+
+
+MODEL_PATH = os.environ.get("CV_MODEL_PATH", _default_model_path())
+LABELS_PATH = os.environ.get("CV_LABELS_PATH", os.path.join(_MODEL_DIR, "labels.json"))
 
 # Lazily-loaded Keras model (only if a trained model file exists)
 _model = None
@@ -158,8 +170,10 @@ def cnn_scores(model, bgr):
     Returns (scores_dict, extra) where extra may carry a 'skin_type' prediction.
     Falls back to the heuristic scores for any dimension the model doesn't cover.
     """
+    # The trained model has preprocessing (Rescaling to [-1,1]) baked in, so we
+    # feed it the raw resized RGB image in [0,255].
     img = cv2.resize(bgr, (224, 224))
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32)
     pred = np.array(model.predict(np.expand_dims(img, 0), verbose=0)[0]).flatten()
 
     base = heuristic_scores(bgr)  # always have sensible defaults

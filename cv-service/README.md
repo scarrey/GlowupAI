@@ -14,7 +14,7 @@ All processing is local — photos are never sent to a third-party image API
    lighting normalization, skin-region segmentation, blob/colour analysis).
    Runs with the light `requirements.txt` and works immediately, so the whole
    feature is demoable without a trained model.
-2. **CNN mode** — if a trained Keras model exists at `model/skin_model.h5`, it
+2. **CNN mode** — if a trained Keras model exists at `model/skin_model.keras`, it
    is loaded and used instead. This is the MobileNetV2 transfer-learning model
    described in the proposal.
 
@@ -56,8 +56,8 @@ It walks through everything below with one click per step.
 |---|---|
 | `train.py` | Builds & fine-tunes MobileNetV2; prints accuracy, F1, confusion matrix |
 | `prepare_dataset.py` | Splits a raw `class-per-folder` dataset into `train/` + `val/` |
-| `analyzer.py` | The inference code; auto-loads `model/skin_model.h5` if present |
-| `model/skin_model.h5` | **Where your trained model goes** (gitignored) |
+| `analyzer.py` | The inference code; auto-loads `model/skin_model.keras` if present |
+| `model/skin_model.keras` | **Where your trained model goes** (gitignored) |
 
 ### Step 1 — Get a dataset (Kaggle)
 1. Make a free account at https://www.kaggle.com
@@ -81,10 +81,10 @@ pip install -r requirements-train.txt
 python prepare_dataset.py --src raw --out data --val-split 0.2
 python train.py --data_dir data --epochs 15
 ```
-This produces `model/skin_model.h5`.
+This produces `model/skin_model.keras`.
 
 ### Step 4 — Plug it in
-Put `skin_model.h5` at **`cv-service/model/skin_model.h5`**, then restart the
+Put `skin_model.keras` at **`cv-service/model/skin_model.keras`**, then restart the
 service. It logs `Loaded CNN model...` and switches from heuristic to CNN mode
 automatically — no code changes.
 

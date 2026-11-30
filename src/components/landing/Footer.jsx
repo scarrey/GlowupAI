@@ -9,7 +9,7 @@ export default function Footer() {
 
       {/* Main row */}
       <div
-        className="flex items-center justify-between flex-wrap gap-4 px-12 py-5"
+        className="flex items-center justify-center md:justify-between flex-wrap gap-x-8 gap-y-4 px-6 md:px-12 py-5"
         style={{ minHeight: 80 }}
       >
         {/* Logo left */}

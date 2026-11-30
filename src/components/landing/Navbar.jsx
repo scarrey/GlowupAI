@@ -9,10 +9,10 @@ export default function Navbar() {
   return (
     <>
       <nav
-        className="fixed top-0 left-0 right-0 z-50 bg-white"
-        style={{ height: 64, borderBottom: '1px solid #E2E8E2' }}
+        className="fixed top-0 left-0 right-0 z-50"
+        style={{ height: 64, borderBottom: '1px solid rgba(214,226,214,0.6)', background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(14px) saturate(140%)', WebkitBackdropFilter: 'blur(14px) saturate(140%)' }}
       >
-        <div className="h-full flex items-center justify-between" style={{ paddingLeft: 48, paddingRight: 48 }}>
+        <div className="h-full flex items-center justify-between" style={{ paddingLeft: 24, paddingRight: 24 }}>
           {/* Left nav links */}
           <div className="hidden md:flex items-center gap-8 w-[220px]">
             {[['Features', '#features'], ['How It Works', '#how-it-works']].map(([label, href]) => (
@@ -31,7 +31,7 @@ export default function Navbar() {
 
           {/* Center logo */}
           <div className="absolute left-1/2 -translate-x-1/2">
-            <Link to="/" className="font-cormorant text-xl font-semibold" style={{ color: '#1A1F1A' }}>
+            <Link to="/" className="font-cormorant text-xl font-semibold gradient-text">
               Glow-Up Advisor
             </Link>
           </div>
@@ -49,9 +49,8 @@ export default function Navbar() {
             </Link>
             <Link to="/login">
               <motion.button
-                className="font-jost text-[12px] font-semibold tracking-[0.1em] uppercase text-white"
-                style={{ background: '#3D5A3E', padding: '10px 22px', borderRadius: 3 }}
-                whileHover={{ backgroundColor: '#2C3E2D', y: -1, boxShadow: '0 4px 14px rgba(61,90,62,0.22)' }}
+                className="btn-premium font-jost text-[12px] font-semibold tracking-[0.1em] uppercase text-white"
+                style={{ padding: '10px 22px' }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ duration: 0.2 }}
               >

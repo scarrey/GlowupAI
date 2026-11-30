@@ -37,7 +37,7 @@ export default function FeaturesSection() {
           <p className="font-jost font-medium uppercase mb-4" style={{ fontSize: 11, letterSpacing: '0.18em', color: '#9AAA9A' }}>
             Features
           </p>
-          <h2 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
+          <h2 className="font-cormorant font-semibold gradient-text" style={{ fontSize: 40, lineHeight: 1.2 }}>
             Everything Your Skin Needs
           </h2>
         </AnimatedSection>
@@ -46,9 +46,8 @@ export default function FeaturesSection() {
           {features.map((f, i) => (
             <AnimatedSection key={f.label} delay={i * 0.08}>
               <motion.div
-                className="bg-white overflow-hidden cursor-default group"
-                style={{ border: '1px solid #E2E8E2', borderRadius: 3 }}
-                whileHover={{ y: -4, boxShadow: '0 8px 32px rgba(61,90,62,0.12)' }}
+                className="premium-card overflow-hidden cursor-default group"
+                whileHover={{ y: -4, boxShadow: '0 20px 48px -14px rgba(61,90,62,0.26)' }}
                 transition={{ duration: 0.25 }}
               >
                 {/* Top half — image */}

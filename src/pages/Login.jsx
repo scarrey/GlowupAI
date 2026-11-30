@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import PageTransition from '../components/shared/PageTransition';
 
@@ -41,25 +41,33 @@ export default function Login() {
 
   return (
     <PageTransition>
-      <div className="min-h-screen flex items-center justify-center px-6" style={{ background: '#F7F7F5' }}>
+      <div className="min-h-screen premium-bg flex items-center justify-center px-4 py-10 relative overflow-hidden">
+        {/* Decorative floating glows */}
+        <div className="floaty absolute rounded-full pointer-events-none" style={{ width: 360, height: 360, top: '-8%', left: '-6%', background: 'radial-gradient(circle, rgba(107,143,108,0.18), transparent 70%)', filter: 'blur(10px)' }} />
+        <div className="floaty absolute rounded-full pointer-events-none" style={{ width: 420, height: 420, bottom: '-10%', right: '-8%', background: 'radial-gradient(circle, rgba(200,168,130,0.16), transparent 70%)', filter: 'blur(10px)', animationDelay: '2s' }} />
+
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="w-full"
+          className="w-full relative z-10"
           style={{ maxWidth: 420 }}
         >
           {/* Logo */}
-          <div className="text-center mb-10">
-            <h1 className="font-cormorant text-3xl font-semibold" style={{ color: '#1A1F1A' }}>
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center mb-4 floaty" style={{ width: 56, height: 56, borderRadius: 18, background: 'linear-gradient(135deg, #3D5A3E 0%, #2C3E2D 100%)', boxShadow: '0 10px 24px -8px rgba(61,90,62,0.5)' }}>
+              <Sparkles className="w-7 h-7 text-white" />
+            </div>
+            <h1 className="font-cormorant text-4xl font-semibold gradient-text">
               Glow-Up Advisor
             </h1>
-            <p className="font-jost mt-2" style={{ fontSize: 14, color: '#9AAA9A' }}>
+            <p className="font-jost mt-2" style={{ fontSize: 14, color: '#5C6B5C' }}>
               {isSignUp ? 'Create your account' : 'Welcome back'}
             </p>
           </div>
 
           {/* Form */}
+          <div className="glass-card" style={{ padding: 32 }}>
           <form onSubmit={handleSubmit} className="space-y-4">
             {isSignUp && (
               <div>
@@ -71,8 +79,8 @@ export default function Login() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full px-4 py-3 rounded-[3px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
-                  style={{ background: '#fff', borderColor: '#E2E8E2', color: '#1A1F1A' }}
+                  className="w-full px-4 py-3 rounded-[10px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
+                  style={{ background: 'rgba(255,255,255,0.85)', borderColor: '#D6E2D6', color: '#1A1F1A' }}
                 />
               </div>
             )}
@@ -87,8 +95,8 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 required
-                className="w-full px-4 py-3 rounded-[3px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
-                style={{ background: '#fff', borderColor: '#E2E8E2', color: '#1A1F1A' }}
+                className="w-full px-4 py-3 rounded-[10px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
+                style={{ background: 'rgba(255,255,255,0.85)', borderColor: '#D6E2D6', color: '#1A1F1A' }}
               />
             </div>
 
@@ -103,8 +111,8 @@ export default function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={isSignUp ? 'At least 8 characters' : 'Your password'}
                   required
-                  className="w-full px-4 py-3 pr-11 rounded-[3px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
-                  style={{ background: '#fff', borderColor: '#E2E8E2', color: '#1A1F1A' }}
+                  className="w-full px-4 py-3 pr-11 rounded-[10px] font-jost text-sm border focus:outline-none focus:ring-2 focus:ring-[#3D5A3E]/30"
+                  style={{ background: 'rgba(255,255,255,0.85)', borderColor: '#D6E2D6', color: '#1A1F1A' }}
                 />
                 <button
                   type="button"
@@ -126,9 +134,8 @@ export default function Login() {
             <motion.button
               type="submit"
               disabled={loading}
-              className="w-full font-jost font-semibold tracking-[0.1em] uppercase text-xs text-white rounded-[3px]"
-              style={{ background: '#3D5A3E', padding: '14px 36px', opacity: loading ? 0.6 : 1 }}
-              whileHover={!loading ? { backgroundColor: '#2C3E2D', y: -1, boxShadow: '0 6px 20px rgba(61,90,62,0.22)' } : {}}
+              className="btn-premium w-full font-jost font-semibold tracking-[0.1em] uppercase text-xs text-white"
+              style={{ padding: '14px 36px', opacity: loading ? 0.6 : 1 }}
               whileTap={{ scale: 0.98 }}
               transition={{ duration: 0.2 }}
             >
@@ -147,6 +154,7 @@ export default function Login() {
               {isSignUp ? 'Log In' : 'Sign Up'}
             </button>
           </p>
+          </div>
         </motion.div>
       </div>
     </PageTransition>

@@ -22,13 +22,13 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" className="py-24 md:py-32 px-6" style={{ background: '#F7F7F5' }}>
+    <section id="how-it-works" className="premium-bg py-24 md:py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <AnimatedSection className="text-center mb-16">
           <p className="font-jost font-medium uppercase mb-4" style={{ fontSize: 11, letterSpacing: '0.18em', color: '#9AAA9A' }}>
             The Process
           </p>
-          <h2 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
+          <h2 className="font-cormorant font-semibold gradient-text" style={{ fontSize: 40, lineHeight: 1.2 }}>
             Three Steps to Glowing Skin
           </h2>
         </AnimatedSection>
@@ -37,13 +37,13 @@ export default function HowItWorks() {
           {steps.map((step, i) => (
             <AnimatedSection key={step.number} delay={i * 0.08}>
               <motion.div
-                className="bg-white p-8 h-full cursor-default"
-                style={{ border: '1px solid #E2E8E2', borderRadius: 3 }}
-                whileHover={{ y: -5, boxShadow: '0 8px 32px rgba(61,90,62,0.14)' }}
+                className="glass-card h-full cursor-default"
+                style={{ padding: 32 }}
+                whileHover={{ y: -5 }}
                 transition={{ duration: 0.3 }}
               >
                 {/* Ghost number */}
-                <p className="font-cormorant font-light" style={{ fontSize: 80, color: '#E2E8E2', lineHeight: 1, marginBottom: 16 }}>
+                <p className="font-cormorant font-light gradient-text" style={{ fontSize: 80, lineHeight: 1, marginBottom: 16, opacity: 0.35 }}>
                   {step.number}
                 </p>
                 <h3 className="font-cormorant font-semibold mb-3" style={{ fontSize: 20, color: '#1A1F1A' }}>

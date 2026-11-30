@@ -84,11 +84,25 @@ python train.py --data_dir data --epochs 15
 This produces `model/skin_model.keras`.
 
 ### Step 4 — Plug it in
-Put `skin_model.keras` at **`cv-service/model/skin_model.keras`**, then restart the
-service. It logs `Loaded CNN model...` and switches from heuristic to CNN mode
-automatically — no code changes.
+Put the downloaded `<name>.keras` and `<name>.labels.json` into
+**`cv-service/model/`**, then restart the service. It logs
+`Loaded model '<name>' labels=[...]` and switches to CNN mode automatically.
 
-> The dataset classes (e.g. clear/mild/moderate/severe) feed the **acne**
-> score. The other dimensions (redness, dark spots, texture, hydration) use the
-> OpenCV analyzer unless your model outputs all five — see `cnn_scores()` in
-> `analyzer.py` for how to map a custom model's outputs.
+### Multiple models (recommended for full coverage)
+The analyzer loads **every** model in `model/` and merges them, so you can train
+one dataset per concern and drop them all in. In the notebook, set `MODEL_NAME`
+per run, e.g.:
+
+| MODEL_NAME | Dataset | What it adds |
+|---|---|---|
+| `skintype` | oily/dry/normal | Detected skin type |
+| `acne` | acne / skin-condition dataset | Acne score |
+| `concerns` | pigmentation/pores/wrinkles | Dark-spots / texture scores |
+
+Each produces `model/<name>.keras` + `model/<name>.labels.json`. The analyzer
+interprets each by its labels:
+- **skin-type** labels (dry/normal/oily/…) → sets the detected skin type
+- **concern** labels (acne/pigmentation/pores/…) → override those score dimensions
+- **ordered severity** labels (clear/mild/moderate/severe) → an acne score
+
+Dimensions no model covers keep the OpenCV baseline estimate.

@@ -148,7 +148,9 @@ export default function SkinAnalysis() {
                     <div className="mb-1">
                       <p className="font-jost" style={{ fontSize: 12, color: '#9AAA9A' }}>Overall skin score / 100</p>
                       <p className="font-jost" style={{ fontSize: 11, color: '#9AAA9A' }}>
-                        {result.mode === 'cnn' ? 'CNN model' : 'Baseline analyzer'} · {Math.round((result.confidence || 0) * 100)}% confidence
+                        {result.mode === 'cnn'
+                          ? `${(result.models || []).length} CNN model${(result.models || []).length === 1 ? '' : 's'}`
+                          : 'Baseline analyzer'} · {Math.round((result.confidence || 0) * 100)}% confidence
                       </p>
                     </div>
                   </div>
@@ -165,6 +167,18 @@ export default function SkinAnalysis() {
                   {Object.entries(result.metrics || {}).map(([dim, metric]) => (
                     <MetricBar key={dim} dim={dim} metric={metric} />
                   ))}
+                  {result.detections?.length > 0 && (
+                    <div className="mt-4">
+                      <p className="font-jost font-semibold uppercase mb-2" style={{ fontSize: 10, color: '#9AAA9A', letterSpacing: '0.1em' }}>Model detections</p>
+                      <div className="flex flex-wrap gap-2">
+                        {result.detections.map((d, i) => (
+                          <span key={i} className="font-jost capitalize" style={{ fontSize: 11, background: '#E8EFE8', color: '#3D5A3E', padding: '3px 10px', borderRadius: 999 }}>
+                            {d.model}: {d.label} · {Math.round(d.confidence * 100)}%
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p className="font-jost mt-3" style={{ fontSize: 11, color: '#9AAA9A', fontStyle: 'italic' }}>{result.disclaimer}</p>
                 </>
               ) : (

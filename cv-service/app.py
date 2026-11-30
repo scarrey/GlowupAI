@@ -49,7 +49,8 @@ def _decode_bgr(raw_bytes: bytes):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": analyzer._try_load_model() is not None}
+    models = analyzer.load_models()
+    return {"status": "ok", "models_loaded": len(models), "models": [m["name"] for m in models]}
 
 
 @app.post("/analyze")

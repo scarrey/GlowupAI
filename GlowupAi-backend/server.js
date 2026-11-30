@@ -30,8 +30,9 @@ app.use(cors({
   credentials: true
 }))
 
-// Parse JSON request bodies
-app.use(express.json())
+// Parse JSON request bodies. The limit is raised because photo uploads for the
+// skin-analysis feature are sent as base64 and exceed the 100kb default.
+app.use(express.json({ limit: '25mb' }))
 
 // Mount all routes
 app.use('/api/auth', require('./routes/auth'))

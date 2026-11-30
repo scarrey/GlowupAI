@@ -90,19 +90,56 @@ Put the downloaded `<name>.keras` and `<name>.labels.json` into
 
 ### Multiple models (recommended for full coverage)
 The analyzer loads **every** model in `model/` and merges them, so you can train
-one dataset per concern and drop them all in. In the notebook, set `MODEL_NAME`
-per run, e.g.:
+one dataset per concern and drop them all in. In the notebook, set `RUN` (which
+sets `MODEL_NAME` + the Kaggle slug) per run.
 
-| MODEL_NAME | Dataset | What it adds |
-|---|---|---|
-| `skintype` | oily/dry/normal | Detected skin type |
-| `acne` | acne / skin-condition dataset | Acne score |
-| `concerns` | pigmentation/pores/wrinkles | Dark-spots / texture scores |
+#### Recommended datasets (in priority order)
 
+| Priority | `RUN` | Kaggle slug | Fills | Notes |
+|---|---|---|---|---|
+| ✅ done | `skintype` | `shakyadissanayake/oily-dry-and-normal-skin-types-dataset` | skin type | already trained |
+| **1 (best)** | `concerns` | `shijo96john/facial-skin-acne-pigmentation-pores-wrinkles` | **dark_spots + texture** (+acne) | face photos; covers the most uncovered dimensions in one model |
+| 2 | `acne` | `mgmitesh/skin-disease-detection-dataset` | **acne** | verify its `Classes:` output — if it's a broad multi-disease set, the acne signal may be weak |
+| ⚠️ skip for now | `conditions` | `shubhamgoel27/dermnet` | — | ~19k medical **dermatology close-ups** (23 disease classes), not cosmetic selfies. Poor fit for selfie scoring and leans toward diagnosis, which conflicts with the "cosmetic estimate, not a diagnosis" disclaimer. Only add if you specifically want disease detection. |
+
+These three (`skintype` + `concerns` + `acne`) together cover **acne, dark_spots,
+texture, and skin type**. `redness` and `hydration` have no good public dataset
+yet, so they keep the OpenCV heuristic baseline — which is fine.
+
+#### How each model's labels map to score dimensions
 Each produces `model/<name>.keras` + `model/<name>.labels.json`. The analyzer
-interprets each by its labels:
-- **skin-type** labels (dry/normal/oily/…) → sets the detected skin type
-- **concern** labels (acne/pigmentation/pores/…) → override those score dimensions
-- **ordered severity** labels (clear/mild/moderate/severe) → an acne score
+(`analyzer.py`) reads the labels and decides automatically:
+
+- **skin-type model** — labels contain an unambiguous skin-type word (`oily`,
+  `dry`, `combination`, `sensitive`) or ≥2 skin-type words → sets the detected
+  **skin type**. (A lone `normal`/`clear` class does **not** trigger this.)
+- **concern/condition model** — any label matches a keyword in `CONCERN_MAP`
+  (see below) → overrides those score dimensions. When several labels map to one
+  dimension (e.g. `pores` + `wrinkles` → `texture`) the worst one wins.
+- **ordered-severity model** — labels like `clear/mild/moderate/severe` or
+  `grade_0…grade_n` → a single **acne** severity score.
+- otherwise → ignored (keeps the heuristic baseline, so a mismatched model never
+  injects noise).
+
+`CONCERN_MAP` keyword → dimension (case-insensitive substring match):
+
+| Keywords | Dimension | Direction |
+|---|---|---|
+| acne, pimple, pustule, papule, comedone, blackhead, whitehead, nodule, cyst, breakout, blemish | `acne` | higher = worse |
+| redness, rosacea, erythema, red | `redness` | higher = worse |
+| pigment(ation), hyperpigment, dark_spot, melasma, freckle, sunspot, age_spot, spot | `dark_spots` | higher = worse |
+| wrinkle, fine_line, pore, scar, roughness, texture | `texture` | higher = **better** (problem prob is inverted) |
+
+> **Important:** `texture` and `hydration` are *higher-is-better* scores, so a
+> concern model's "problem present" probability is **inverted** for them
+> (high wrinkle probability → low texture score). `acne`, `redness`, and
+> `dark_spots` are *higher-is-worse* and map straight through.
+
+#### After each training run — confirm the mapping
+The notebook prints `Classes: [...]` (step 5). **Copy that line back to the
+project.** If a class name isn't covered by `CONCERN_MAP` (e.g. a dataset calls
+dark spots `"spots"` or `"discoloration"`), add the keyword to `CONCERN_MAP` in
+`analyzer.py` so it maps to the right dimension. Then drop the two model files in
+`model/` and restart the service — it logs `Loaded model '<name>' labels=[...]`.
 
 Dimensions no model covers keep the OpenCV baseline estimate.

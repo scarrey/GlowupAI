@@ -27,16 +27,41 @@ import cv2
 _MODEL_DIR = os.environ.get("CV_MODEL_DIR", os.path.join(os.path.dirname(__file__), "model"))
 
 DIMENSIONS = ["acne", "redness", "dark_spots", "texture", "hydration"]
+# Dimensions where a HIGH score means a worse result (more acne = higher = worse).
+# The remaining dimensions (texture, hydration) are "higher is better".
 HIGHER_IS_WORSE = {"acne", "redness", "dark_spots"}
+
+# Skin-type ("what kind of skin") and concern ("what's wrong with it") are two
+# different model families. "normal" belongs to both vocabularies, so on its own it
+# never marks a model as a skin-type classifier — an unambiguous word (oily/dry/…)
+# or two distinct skin-type words are required (see interpret()).
 SKIN_TYPE_WORDS = {"dry", "normal", "oily", "combination", "sensitive"}
+SKIN_TYPE_STRONG = {"dry", "oily", "combination", "sensitive"}
+
+# Ordered-severity vocabularies (clear < mild < moderate < severe, grade_0…grade_n)
+# collapse to a single acne/overall severity score. The label order must sort into
+# ascending severity — which the usual clear/mild/moderate/severe and grade_N / level_N
+# names do under the alphabetical ordering Keras assigns class folders.
+SEVERITY_WORDS = {"mild", "moderate", "severe"}
 
 # Maps concern/condition label keywords -> which score dimension they drive.
+# Matching is case-insensitive substring ("pigment" matches "hyperpigmentation").
+# Keys are tried in insertion order, so list more specific keywords first.
 CONCERN_MAP = {
-    "acne": "acne", "pimple": "acne", "pustule": "acne", "comedone": "acne", "papule": "acne",
-    "redness": "redness", "rosacea": "redness", "red": "redness",
-    "pigmentation": "dark_spots", "dark_spot": "dark_spots", "darkspot": "dark_spots",
-    "spot": "dark_spots", "melasma": "dark_spots", "hyperpigment": "dark_spots",
-    "wrinkle": "texture", "pore": "texture", "texture": "texture",
+    # → acne
+    "acne": "acne", "pimple": "acne", "pustule": "acne", "papule": "acne",
+    "comedone": "acne", "blackhead": "acne", "whitehead": "acne",
+    "nodule": "acne", "cyst": "acne", "breakout": "acne", "blemish": "acne",
+    # → redness
+    "redness": "redness", "rosacea": "redness", "erythema": "redness", "red": "redness",
+    # → dark_spots (pigmentation / discolouration)
+    "hyperpigment": "dark_spots", "pigmentation": "dark_spots", "pigment": "dark_spots",
+    "dark_spot": "dark_spots", "darkspot": "dark_spots", "blackspot": "dark_spots",
+    "melasma": "dark_spots", "freckle": "dark_spots", "sunspot": "dark_spots",
+    "age_spot": "dark_spots", "spot": "dark_spots",
+    # → texture (surface: pores, wrinkles, lines, scars)
+    "wrinkle": "texture", "fine_line": "texture", "fineline": "texture",
+    "pore": "texture", "scar": "texture", "roughness": "texture", "texture": "texture",
 }
 
 # ── lazy multi-model cache ────────────────────────────────────────────────
@@ -178,37 +203,79 @@ def _predict(model, bgr):
     return np.array(model.predict(np.expand_dims(img, 0), verbose=0)[0]).flatten()
 
 
+def _concern_dim_for(label):
+    """Return the score dimension a single concern label drives, or None."""
+    key = next((m for m in CONCERN_MAP if m in label), None)
+    return CONCERN_MAP[key] if key else None
+
+
+def _is_skin_type(words, has_concern):
+    """A model is a skin-type classifier only if it has an unambiguous skin-type
+    label (or two distinct ones) and no concern labels — so a concern set that
+    merely contains a 'normal'/'clear' class is not mistaken for one."""
+    if has_concern:
+        return False
+    return bool(words & SKIN_TYPE_STRONG) or len(words & SKIN_TYPE_WORDS) >= 2
+
+
+def _is_severity(labels, words):
+    """Ordered-severity scale (clear/mild/moderate/severe, grade_N, level_N)."""
+    if len(labels) < 2:
+        return False
+    if SEVERITY_WORDS & words:
+        return True
+    return any(("grade" in l) or ("level" in l) for l in labels)
+
+
 def interpret(entry, bgr):
     """Run one model and return (score_overrides, extra)."""
     pred = _predict(entry["model"], bgr)
     labels = entry["labels"]
     overrides, extra = {}, {}
 
-    # Model that directly regresses the 5 dimensions
+    # Regression model that directly outputs the 5 dimensions (no labels, width == 5)
     if labels is None and pred.size == len(DIMENSIONS):
         return {d: round(_clip(float(pred[i]) * 100.0), 1) for i, d in enumerate(DIMENSIONS)}, extra
 
-    if labels and len(labels) == pred.size:
-        top = int(np.argmax(pred))
-        top_label, conf = labels[top], float(pred[top])
-        extra["detection"] = {"model": entry["name"], "label": top_label, "confidence": round(conf, 2)}
-
-        if set(labels) & SKIN_TYPE_WORDS:               # skin-type model
-            extra["skin_type"] = {"label": top_label, "confidence": round(conf, 2)}
-            return overrides, extra
-
-        hit = False                                      # concern/condition model
-        for i, lab in enumerate(labels):
-            key = next((m for m in CONCERN_MAP if m in lab), None)
-            if key:
-                overrides[CONCERN_MAP[key]] = round(_clip(float(pred[i]) * 100.0), 1)
-                hit = True
-        if hit:
-            return overrides, extra
-
-        overrides["acne"] = round(_clip(float(np.dot(pred, np.linspace(0, 100, pred.size)))), 1)  # severity
+    if not labels or len(labels) != pred.size:
         return overrides, extra
 
+    top = int(np.argmax(pred))
+    top_label, conf = labels[top], float(pred[top])
+    extra["detection"] = {"model": entry["name"], "label": top_label, "confidence": round(conf, 2)}
+
+    words = set(labels)
+    concern_dims = [_concern_dim_for(l) for l in labels]
+    has_concern = any(concern_dims)
+
+    # ── skin-type model (oily / dry / normal / …) ──
+    if _is_skin_type(words, has_concern):
+        extra["skin_type"] = {"label": top_label, "confidence": round(conf, 2)}
+        return overrides, extra
+
+    # ── concern/condition model (acne, pigmentation, pores, wrinkles, …) ──
+    if has_concern:
+        # Collect the "problem present" probability per dimension. When several
+        # labels map to one dimension (e.g. pores + wrinkles → texture) the worst
+        # concern wins rather than the last one silently overwriting the others.
+        badness = {}
+        for p, dim in zip(pred, concern_dims):
+            if dim:
+                badness[dim] = max(badness.get(dim, 0.0), float(p))
+        for dim, p in badness.items():
+            # texture/hydration are "higher is better", so a high problem
+            # probability must map to a LOW score (invert); acne/redness/dark_spots
+            # are "higher is worse", so it maps straight through.
+            score = p * 100.0 if dim in HIGHER_IS_WORSE else (1.0 - p) * 100.0
+            overrides[dim] = round(_clip(score), 1)
+        return overrides, extra
+
+    # ── ordered-severity model (clear < mild < moderate < severe → acne) ──
+    if _is_severity(labels, words):
+        overrides["acne"] = round(_clip(float(np.dot(pred, np.linspace(0, 100, pred.size)))), 1)
+        return overrides, extra
+
+    # Unknown label vocabulary: keep the heuristic baseline rather than inject noise.
     return overrides, extra
 
 

@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import PageTransition from '../components/shared/PageTransition';
 import AnimatedSection from '../components/shared/AnimatedSection';
 import { Check, Sun, Moon, AlertTriangle } from 'lucide-react';
+import InfoTip from '../components/shared/InfoTip';
 
 export default function Routine() {
   const queryClient = useQueryClient();
@@ -82,7 +83,10 @@ export default function Routine() {
           <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-8 gap-4">
             <div>
               <p className="font-jost font-medium uppercase mb-1" style={labelStyle}>Daily Routine</p>
-              <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>My Glow Routine</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>My Glow Routine</h1>
+                <InfoTip text="Your AM & PM routines are generated from your skin profile. Tap a step's circle to check it off — your progress feeds into the dashboard." />
+              </div>
               <p className="font-jost mt-1" style={{ fontSize: 14, color: '#5C6B5C' }}>Follow these steps daily for your best skin</p>
             </div>
             <motion.button
@@ -116,6 +120,7 @@ export default function Routine() {
                 <h3 className="font-cormorant font-semibold" style={{ fontSize: 18, color: '#8A4B1E' }}>
                   Ingredient conflict{conflicts.length > 1 ? 's' : ''} detected
                 </h3>
+                <InfoTip text="Some active ingredients in your routine can irritate skin or cancel each other out when used together. We flag them and suggest better timing." />
               </div>
               <div className="space-y-3">
                 {conflicts.map((c, i) => (

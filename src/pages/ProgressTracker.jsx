@@ -8,6 +8,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import PageTransition from '../components/shared/PageTransition';
 import AnimatedSection from '../components/shared/AnimatedSection';
 import { Check } from 'lucide-react';
+import InfoTip from '../components/shared/InfoTip';
 
 const SLIDERS = [
   { key: 'acne_level', label: 'Acne Level' },
@@ -92,17 +93,23 @@ export default function ProgressTracker() {
       <div className="min-h-screen premium-bg p-6 md:p-8 lg:p-10">
         <AnimatedSection>
           <p className="font-jost font-medium uppercase mb-1" style={labelStyle}>Weekly Check-In</p>
-          <h1 className="font-cormorant font-semibold mb-8" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
-            Glow Progress Tracker
-          </h1>
+          <div className="flex items-center gap-2 mb-8">
+            <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
+              Glow Progress Tracker
+            </h1>
+            <InfoTip text="Rate six skin dimensions once a week. After two check-ins, the charts below reveal your trends so you can see what's actually working." />
+          </div>
         </AnimatedSection>
 
         {/* Check-in card */}
         <AnimatedSection delay={0.1} className="mb-6">
           <div style={{ ...cardStyle, padding: 40 }}>
-            <h2 className="font-cormorant font-semibold mb-8" style={{ fontSize: 26, color: '#1A1F1A' }}>
-              How is your skin this week?
-            </h2>
+            <div className="flex items-center gap-2 mb-8">
+              <h2 className="font-cormorant font-semibold" style={{ fontSize: 26, color: '#1A1F1A' }}>
+                How is your skin this week?
+              </h2>
+              <InfoTip text="Drag each slider from 1 to 10. Be honest and consistent week to week — that's what makes your progress charts meaningful." />
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10">
               {SLIDERS.map((s) => (
                 <RatingSlider

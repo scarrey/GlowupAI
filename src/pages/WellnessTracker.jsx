@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLin
 import PageTransition from '../components/shared/PageTransition';
 import AnimatedSection from '../components/shared/AnimatedSection';
 import { Plus, Minus } from 'lucide-react';
+import InfoTip from '../components/shared/InfoTip';
 
 const GOAL_WATER = 8;
 const GOAL_SLEEP = 8;
@@ -81,9 +82,12 @@ export default function WellnessTracker() {
       <div className="min-h-screen premium-bg p-6 md:p-8 lg:p-10">
         <AnimatedSection>
           <p className="font-jost font-medium uppercase mb-1" style={labelStyle}>Daily Habits</p>
-          <h1 className="font-cormorant font-semibold mb-8" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
-            Wellness Tracker
-          </h1>
+          <div className="flex items-center gap-2 mb-8">
+            <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>
+              Wellness Tracker
+            </h1>
+            <InfoTip text="Hydration and sleep show up on your skin. Log your water and sleep daily — the dashed line on each chart marks the recommended goal." />
+          </div>
         </AnimatedSection>
 
         {/* Water + Sleep cards */}

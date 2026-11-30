@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Camera, Upload, Sparkles, AlertTriangle, TrendingUp, TrendingDown, Info } from 'lucide-react';
 import PageTransition from '../components/shared/PageTransition';
 import AnimatedSection from '../components/shared/AnimatedSection';
+import InfoTip from '../components/shared/InfoTip';
 
 const labelStyle = { fontSize: 11, letterSpacing: '0.18em', color: '#9AAA9A', fontFamily: 'var(--font-jost)', fontWeight: 500 };
 const cardStyle = { background: '#fff', border: '1px solid #E2E8E2', borderRadius: 18, boxShadow: '0 10px 30px -14px rgba(61,90,62,0.16)', padding: 28 };
@@ -67,7 +68,10 @@ export default function SkinAnalysis() {
       <div className="min-h-screen premium-bg p-6 md:p-8 lg:p-10">
         <AnimatedSection>
           <p className="font-jost font-medium uppercase mb-1" style={labelStyle}>AI Skin Analysis</p>
-          <h1 className="font-cormorant font-semibold mb-2" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>Photo Skin Analysis</h1>
+          <div className="flex items-center gap-2 mb-2">
+            <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>Photo Skin Analysis</h1>
+            <InfoTip text="Our computer-vision model scores visible concerns like acne, redness and texture from your photo. Analyze regularly to track changes over time — this is guidance, not a medical diagnosis." />
+          </div>
           <p className="font-jost mb-6" style={{ fontSize: 14, color: '#5C6B5C' }}>
             Upload a clear, front-facing photo and our computer-vision model will score your visible skin concerns.
           </p>
@@ -130,7 +134,10 @@ export default function SkinAnalysis() {
           {/* Results card */}
           <AnimatedSection delay={0.1}>
             <div style={cardStyle}>
-              <h2 className="font-cormorant font-semibold mb-4" style={{ fontSize: 22, color: '#1A1F1A' }}>Analysis Results</h2>
+              <div className="flex items-center gap-2 mb-4">
+                <h2 className="font-cormorant font-semibold" style={{ fontSize: 22, color: '#1A1F1A' }}>Analysis Results</h2>
+                <InfoTip text="Each bar shows how a dimension scored — green is healthy, amber and red mean room to improve. The overall score blends every dimension into one number out of 100." />
+              </div>
               {result ? (
                 <>
                   {result.face_detected === false && (

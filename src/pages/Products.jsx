@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sparkles, AlertTriangle } from 'lucide-react';
 import PageTransition from '../components/shared/PageTransition';
 import AnimatedSection from '../components/shared/AnimatedSection';
+import InfoTip from '../components/shared/InfoTip';
 
 const categoryIcons = { cleanser: '○', toner: '◇', serum: '◆', moisturizer: '□', spf: '◎', mask: '▽', exfoliant: '△', eye_cream: '◉' };
 const priceLabels = { budget: '$', mid: '$$', premium: '$$$' };
@@ -159,7 +160,10 @@ export default function Products() {
       <div className="min-h-screen premium-bg p-6 md:p-8 lg:p-10">
         <AnimatedSection>
           <p className="font-jost font-medium uppercase mb-1" style={labelStyle}>Discover</p>
-          <h1 className="font-cormorant font-semibold mb-2" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>Product Catalog</h1>
+          <div className="flex items-center gap-2 mb-2">
+            <h1 className="font-cormorant font-semibold" style={{ fontSize: 40, color: '#1A1F1A', lineHeight: 1.2 }}>Product Catalog</h1>
+            <InfoTip text="Browse our curated catalog. Use the filters to narrow by category and skin type — your own skin type is pre-selected. Tap any product for details and key ingredients." />
+          </div>
           <p className="font-jost mb-6" style={{ fontSize: 14, color: '#5C6B5C' }}>
             {profile ? `Showing products matched to your ${profile.skin_type} skin type` : 'Discover products perfect for your skin'}
           </p>
@@ -171,6 +175,7 @@ export default function Products() {
               <div className="flex items-center gap-2 mb-4">
                 <Sparkles className="w-5 h-5" style={{ color: '#3D5A3E' }} />
                 <h2 className="font-cormorant font-semibold" style={{ fontSize: 22, color: '#1A1F1A' }}>Recommended For You</h2>
+                <InfoTip text="Products hand-picked for your skin type, concerns and current routine. We also flag any that would conflict with ingredients you already use." />
                 {recData?.source === 'ai' && (
                   <span className="font-jost uppercase" style={{ fontSize: 9, background: '#3D5A3E', color: '#fff', padding: '2px 8px', borderRadius: 2, letterSpacing: '0.1em' }}>AI picked</span>
                 )}

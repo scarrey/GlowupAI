@@ -133,12 +133,19 @@ export default function SkinAnalysis() {
               <h2 className="font-cormorant font-semibold mb-4" style={{ fontSize: 22, color: '#1A1F1A' }}>Analysis Results</h2>
               {result ? (
                 <>
-                  {result.face_detected === false && (
-                    <div className="flex items-start gap-2 mb-4 p-3" style={{ background: '#FEF6F0', borderRadius: 3 }}>
-                      <AlertTriangle className="w-4 h-4 mt-0.5" style={{ color: '#C97A40' }} />
-                      <p className="font-jost" style={{ fontSize: 12, color: '#8A4B1E' }}>
-                        No clear face detected — results may be less accurate. Try a brighter, front-facing photo.
-                      </p>
+                  {result.warnings?.length > 0 && (
+                    <div className="mb-4 p-3" style={{ background: result.makeup_likely ? '#FCEDE4' : '#FEF6F0', borderRadius: 12, border: `1px solid ${result.makeup_likely ? '#E8B48C' : '#F0C9A8'}` }}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <AlertTriangle className="w-4 h-4" style={{ color: '#C97A40' }} />
+                        <p className="font-jost font-semibold" style={{ fontSize: 12, color: '#8A4B1E' }}>
+                          {result.makeup_likely ? 'Please retake the photo' : 'Results may be less accurate'}
+                        </p>
+                      </div>
+                      <ul className="space-y-1" style={{ paddingLeft: 22 }}>
+                        {result.warnings.map((w, i) => (
+                          <li key={i} className="font-jost" style={{ fontSize: 11.5, color: '#8A4B1E', listStyle: 'disc' }}>{w}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
                   <div className="flex items-end gap-3 mb-5">

@@ -134,6 +134,37 @@ def _clip(v, lo=0.0, hi=100.0):
     return float(max(lo, min(hi, v)))
 
 
+def assess_quality(crop, face_found):
+    """Detect outlier conditions (makeup, bad lighting, no face) that make the
+    analysis unreliable. Scans the whole face crop so heavy makeup — whose
+    pixels fall outside the natural skin-colour range — is still measured.
+    Returns (warnings, makeup_likely). Heuristic: a dedicated makeup classifier
+    would be more robust (noted as future work)."""
+    warnings = []
+    makeup_likely = False
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    S = hsv[:, :, 1].astype(np.float32).ravel()
+    V = hsv[:, :, 2].astype(np.float32).ravel()
+    if S.size > 0:
+        # Makeup (blush / lipstick / eyeshadow) shows as strongly saturated,
+        # vivid regions that a bare-skin face does not have much of.
+        high_sat_frac = float((S > 150).mean())
+        if high_sat_frac > 0.12:
+            makeup_likely = True
+            warnings.append(
+                "Possible makeup detected — blush, lipstick or foundation can be misread "
+                "as redness or spots. For accurate results, upload a clean, bare-skin photo."
+            )
+        meanV = float(V.mean())
+        if meanV < 70:
+            warnings.append("Photo looks dark — use even, natural lighting facing a window.")
+        elif meanV > 220:
+            warnings.append("Photo looks over-exposed — avoid harsh or direct light and flash.")
+    if not face_found:
+        warnings.append("No clear face detected — use a front-facing photo that fills the frame.")
+    return warnings, makeup_likely
+
+
 def heuristic_scores(bgr):
     mask = _skin_mask(bgr)
     skin_px = mask > 0
@@ -142,18 +173,21 @@ def heuristic_scores(bgr):
     L, A, B = lab[:, :, 0], lab[:, :, 1], lab[:, :, 2]
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
 
+    # Recalibrated to be less over-sensitive — clean skin should score low,
+    # not saturate to "significant". These are a rough baseline; trained models
+    # override the dimensions they cover.
     a_skin = A[skin_px]
-    redness = _clip((np.mean(a_skin) - 128) * 4.0) if a_skin.size else 0.0
+    redness = _clip((np.mean(a_skin) - 132) * 3.0) if a_skin.size else 0.0
     lap_var = cv2.Laplacian(gray, cv2.CV_64F).var()
-    roughness = _clip(lap_var / 8.0)
+    roughness = _clip(lap_var / 10.0)
     texture = _clip(100.0 - roughness)
     blur = cv2.GaussianBlur(gray, (0, 0), sigmaX=7)
     diff = cv2.absdiff(gray, blur)
-    spots = (diff > 18) & skin_px
-    acne = _clip((int(spots.sum()) / total) * 600.0)
+    spots = (diff > 26) & skin_px
+    acne = _clip((int(spots.sum()) / total) * 320.0)
     l_skin_mean = np.mean(L[skin_px]) if skin_px.any() else np.mean(L)
-    dark = (L < (l_skin_mean - 20)) & skin_px
-    dark_spots = _clip((int(dark.sum()) / total) * 400.0)
+    dark = (L < (l_skin_mean - 30)) & skin_px
+    dark_spots = _clip((int(dark.sum()) / total) * 220.0)
     evenness = _clip(100.0 - (np.std(L[skin_px]) if skin_px.any() else np.std(L)) * 2.0)
     hydration = _clip(0.6 * evenness + 0.4 * texture)
     return {
@@ -214,6 +248,7 @@ def interpret(entry, bgr):
 
 def analyze(bgr):
     crop, face_found = preprocess(bgr)
+    warnings, makeup_likely = assess_quality(crop, face_found)
     models = load_models()
     scores = heuristic_scores(crop)
     extra_skin_type = None
@@ -236,6 +271,14 @@ def analyze(bgr):
         mode = "heuristic"
         confidence = 0.6 if face_found else 0.35
 
+    # Outlier conditions make the result unreliable — lower confidence so the
+    # UI flags it rather than presenting it as definitive (proposal mitigation).
+    if makeup_likely:
+        confidence *= 0.55
+    if warnings and not makeup_likely:
+        confidence *= 0.8
+    confidence = max(0.15, confidence)
+
     metrics = {
         d: {"score": scores[d], "label": label_for(d, scores[d]), "higher_is_better": d not in HIGHER_IS_WORSE}
         for d in DIMENSIONS
@@ -251,6 +294,9 @@ def analyze(bgr):
         "metrics": metrics,
         "disclaimer": "This is an automated cosmetic estimate, not a medical diagnosis.",
         "low_confidence": confidence < 0.4,
+        "warnings": warnings,
+        "makeup_likely": makeup_likely,
+        "reliable": (not makeup_likely) and len(warnings) == 0 and confidence >= 0.4,
     }
     if extra_skin_type:
         result["skin_type"] = extra_skin_type

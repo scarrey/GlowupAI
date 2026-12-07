@@ -131,7 +131,15 @@ export default function SkinAnalysis() {
           <AnimatedSection delay={0.1}>
             <div style={cardStyle}>
               <h2 className="font-cormorant font-semibold mb-4" style={{ fontSize: 22, color: '#1A1F1A' }}>Analysis Results</h2>
-              {result ? (
+              {result && result.valid === false ? (
+                <div className="flex flex-col items-center justify-center text-center py-10">
+                  <div className="w-12 h-12 flex items-center justify-center mb-3" style={{ background: '#FCEDE4', borderRadius: 12 }}>
+                    <AlertTriangle className="w-5 h-5" style={{ color: '#C97A40' }} />
+                  </div>
+                  <p className="font-jost font-semibold mb-1" style={{ fontSize: 14, color: '#8A4B1E' }}>Couldn't analyze this image</p>
+                  <p className="font-jost" style={{ fontSize: 13, color: '#5C6B5C', maxWidth: 300, lineHeight: 1.6 }}>{result.reason}</p>
+                </div>
+              ) : result ? (
                 <>
                   {result.warnings?.length > 0 && (
                     <div className="mb-4 p-3" style={{ background: result.makeup_likely ? '#FCEDE4' : '#FEF6F0', borderRadius: 12, border: `1px solid ${result.makeup_likely ? '#E8B48C' : '#F0C9A8'}` }}>

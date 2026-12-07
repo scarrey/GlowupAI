@@ -35,6 +35,11 @@ router.post('/analyze', auth, async (req, res) => {
     })
   }
 
+  // Rejected (non-face) images aren't scored — return without storing.
+  if (result.valid === false) {
+    return res.status(200).json(result)
+  }
+
   // Persist (note: we store scores, not the photo — privacy by design)
   const m = result.metrics || {}
   const score = (k) => (m[k] && typeof m[k].score === 'number' ? m[k].score : null)

@@ -248,6 +248,21 @@ def interpret(entry, bgr):
 
 def analyze(bgr):
     crop, face_found = preprocess(bgr)
+
+    # Reject images that are not a face/skin photo (e.g. a document, object, or
+    # screenshot) instead of scoring them. A real selfie has a detected face or
+    # a high fraction of skin-coloured pixels; a non-skin image has neither.
+    skin_fraction = float((_skin_mask(bgr) > 0).mean())
+    if not face_found and skin_fraction < 0.12:
+        return {
+            "valid": False,
+            "face_detected": False,
+            "skin_fraction": round(skin_fraction, 3),
+            "reason": "This doesn't look like a face photo. Please upload a clear, "
+                      "front-facing selfie with your face filling the frame (no filters).",
+            "disclaimer": "This is an automated cosmetic estimate, not a medical diagnosis.",
+        }
+
     warnings, makeup_likely = assess_quality(crop, face_found)
     models = load_models()
     scores = heuristic_scores(crop)
@@ -286,9 +301,11 @@ def analyze(bgr):
     overall = np.mean([(100 - scores[d]) if d in HIGHER_IS_WORSE else scores[d] for d in DIMENSIONS])
 
     result = {
+        "valid": True,
         "mode": mode,
         "models": [m["name"] for m in models],
         "face_detected": bool(face_found),
+        "skin_fraction": round(skin_fraction, 3),
         "confidence": round(float(confidence), 2),
         "overall_score": round(float(overall), 1),
         "metrics": metrics,
